@@ -47,5 +47,15 @@ services:
       PROXY_PRIMARY_WAIT: "1.0"
       # 备路全局在途上限
       PROXY_BACKUP_MAX_INFLIGHT: "2"
+      # 运维按时率 API（/ops/on-time）口径：
+      # 接单后 1.5s 内发完有效 200 算按时；记录只保留最近 5 分钟
+      PROXY_OPS_ON_TIME_SECONDS: "1.5"
+      PROXY_OPS_RETENTION_SECONDS: "300"
+      PROXY_OPS_DEFAULT_TARGET: "0.95"
     ports:
       - "8080:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 5s
+      timeout: 2s
+      retries: 10

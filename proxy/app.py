@@ -23,6 +23,8 @@ from fastapi.responses import JSONResponse
 
 from . import config
 from .limiter import BackupSlotLimiter
+from .ops import OpsRecordingMiddleware, recorder as ops_recorder
+from .ops import router as ops_router
 
 
 @asynccontextmanager
@@ -39,6 +41,11 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="device-status-proxy", lifespan=lifespan)
+
+# 运维按时率 API（/ops/on-time 等）：路由 + 纯 ASGI 接单/发答计时中间件。
+# 中间件与 API 共用 ops.recorder 单例；只统计 GET /devices/{device_id}。
+app.include_router(ops_router)
+app.add_middleware(OpsRecordingMiddleware, rec=ops_recorder)
 
 # 进程级全局备路在途名额
 backup_limiter = BackupSlotLimiter(config.BACKUP_MAX_INFLIGHT)
