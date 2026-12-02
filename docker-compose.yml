@@ -1,0 +1,51 @@
+services:
+  primary:
+    build: .
+    image: device-status-app:latest
+    command: uvicorn mirror.app:app --host 0.0.0.0 --port 8000
+    environment:
+      MIRROR_ROLE: primary
+      SERVICE_NAME: primary-mirror
+    ports:
+      - "8001:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+
+  backup:
+    build: .
+    image: device-status-app:latest
+    command: uvicorn mirror.app:app --host 0.0.0.0 --port 8000
+    environment:
+      MIRROR_ROLE: backup
+      SERVICE_NAME: backup-mirror
+    ports:
+      - "8002:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+
+  proxy:
+    build: .
+    image: device-status-app:latest
+    command: uvicorn proxy.app:app --host 0.0.0.0 --port 8080
+    depends_on:
+      primary:
+        condition: service_healthy
+      backup:
+        condition: service_healthy
+    environment:
+      PRIMARY_URL: http://primary:8000
+      BACKUP_URL: http://backup:8000
+      # 两路共用、从接单起算的总时限（秒）
+      PROXY_TOTAL_TIMEOUT: "3.0"
+      # 主路等待窗口（秒）：超时未收完即补发备路
+      PROXY_PRIMARY_WAIT: "1.0"
+      # 备路全局在途上限
+      PROXY_BACKUP_MAX_INFLIGHT: "2"
+    ports:
+      - "8080:8080"

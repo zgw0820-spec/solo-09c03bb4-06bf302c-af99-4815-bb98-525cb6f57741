@@ -1,0 +1,33 @@
+"""代理配置：全部可通过环境变量覆盖。"""
+from __future__ import annotations
+
+import os
+
+
+def _float(name: str, default: float) -> float:
+    return float(os.getenv(name, default))
+
+
+def _int(name: str, default: int) -> int:
+    return int(os.getenv(name, default))
+
+
+# 两路共用、从接单起算的总时限（秒）
+TOTAL_TIMEOUT = _float("PROXY_TOTAL_TIMEOUT", 3.0)
+
+# 主路等待时间：超过它主路还没收完，有名额就补发备路（秒）
+PRIMARY_WAIT = _float("PROXY_PRIMARY_WAIT", 1.0)
+
+# 备路全局在途上限
+BACKUP_MAX_INFLIGHT = _int("PROXY_BACKUP_MAX_INFLIGHT", 2)
+
+# 单次回源 HTTP 超时（秒），给得比总时限略宽，真正的时限由 deadline 控制
+UPSTREAM_HTTP_TIMEOUT = _float("PROXY_UPSTREAM_HTTP_TIMEOUT", 10.0)
+
+PRIMARY_URL = os.getenv("PRIMARY_URL", "http://primary:8000")
+BACKUP_URL = os.getenv("BACKUP_URL", "http://backup:8000")
+
+# 本地无 Docker 直跑时的默认值
+if os.getenv("PRIMARY_URL") is None and os.path.exists("/.dockerenv") is False:
+    PRIMARY_URL = "http://127.0.0.1:8001"
+    BACKUP_URL = "http://127.0.0.1:8002"
